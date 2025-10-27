@@ -2,28 +2,68 @@
 import { ref } from "vue";
 import { PhUser, PhLock, PhEyeClosed, PhEye } from "@phosphor-icons/vue";
 import { useRouter } from "vue-router";
+import axios from 'axios';
+
 const router = useRouter();
+
+// URL DO BACKEND
+const API_URL = 'http://localhost:5046';
+
+// 'username' -> 'email' para bater com o backend
 const form = ref({
-  username: "",
+  email: "",
   password: "",
 });
+
 const year = new Date().getFullYear();
 const showPassword = ref(false);
 const isLoading = ref(false);
 const isValid = ref(false);
 
+// Ref para a mensagem de erro
+const errorMessage = ref('');
+
+// Função handleLogin real
 const handleLogin = async () => {
   isLoading.value = true;
-    try {
-    await new Promise(() => setTimeout(() => router.push({path: "/"}), 1200));
+  errorMessage.value = ''; // Limpa erros antigos
+
+  try {
+    // A chamada real do Axios
+    const response = await axios.post(
+      `${API_URL}/api/v1/auth/login`, 
+      {
+        email: form.value.email,
+        password: form.value.password
+      }
+    );
+    
+    // Sucesso
+    console.log('Login com sucesso!', response.data);
+    localStorage.setItem('user_token', response.data.token);
+    localStorage.setItem('user_name', response.data.nome);
+    localStorage.setItem('user_perfil', response.data.perfil);
+
+    // Redireciona
+    await router.push({ path: "/home" });
+
   } catch (error: any) {
-    console.error(error);
+    // Erro
+    console.error('Falha no login:', error);
+    if (error.response && error.response.status === 401) {
+      errorMessage.value = 'E-mail ou senha inválidos.';
+    } else if (error.code === 'ERR_NETWORK') {
+      errorMessage.value = 'Não foi possível conectar ao servidor.';
+    } else {
+      errorMessage.value = 'Erro ao tentar fazer login.';
+    }
   } finally {
+    // Para o loading
     isLoading.value = false;
   }
 };
-
 </script>
+
 <template>
   <div class="min-h-screen bg-white flex w-[100%]">
     <div
@@ -55,9 +95,9 @@ const handleLogin = async () => {
 
         <VForm @submit.prevent="handleLogin" v-model="isValid">
           <VTextField
-            v-model="form.username"
-            label="Nome do usuário"
-            type="text"
+            v-model="form.email"
+            label="E-mail"
+            type="email"
             variant="outlined"
             class="mb-4"
           >
@@ -90,6 +130,15 @@ const handleLogin = async () => {
             </template>
           </VTextField>
 
+          <VAlert
+            v-if="errorMessage"
+            type="error"
+            variant="tonal"
+            class="mb-4"
+          >
+            {{ errorMessage }}
+          </VAlert>
+
           <VBtn
             @click="handleLogin"
             @keydown.enter="handleLogin"
@@ -97,14 +146,14 @@ const handleLogin = async () => {
             type="submit"
             color="primary"
             class="w-full rounded-lg font-medium hover:bg-primary transition"
-            :disabled="(!form.password || !form.username) || isLoading"
+            :disabled="(!form.password || !form.email) || isLoading"
             size="large"
           >
           Entrar
           </VBtn>
           <span class="flex flex-col w-full align-center mt-2 gap-2">
-              <p class="text-sm">Esqueceu sua senha? <router-link to="/" class="text-blue">Clique aqui</router-link></p>
-              <p class="text-sm">Não tem uma conta? <router-link to="/" class="text-blue">Crie uma</router-link></p>
+            <p class="text-sm">Esqueceu sua senha? <router-link to="/" class="text-blue">Clique aqui</router-link></p>
+            <p class="text-sm">Não tem uma conta? <router-link to="/" class="text-blue">Crie uma</router-link></p>
           </span>
         </VForm>
       </div>
