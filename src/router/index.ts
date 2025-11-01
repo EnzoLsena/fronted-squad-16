@@ -28,6 +28,13 @@ const router = createRouter({
       name: "Settings",
       component: () => import("@/views/settings/Settings.vue"),
     },
+    
+    {
+      path: "/permissions",
+      name: "Permissions",
+      component: () => import("@/views/permissions/Permissions.vue"),
+    },
+
     {
       path: "/not-authorized",
       name: "NotAuthorized",
