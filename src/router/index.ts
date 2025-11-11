@@ -29,6 +29,28 @@ const router = createRouter({
       component: () => import("@/views/settings/Settings.vue"),
     },
     {
+      path: "/permissions",
+      name: "Permissions",
+      component: () => import("@/views/permissions/Permissions.vue"),
+    },
+    {
+      path: "/competencias",
+      name: "Competencias",
+      component: () => import("@/views/competencia/Competencia.vue"),
+      meta: {
+        requiresAuth: true,
+      }
+    },
+    {
+      path: "/estrutura",
+      name: "Estrutura",
+      component: () => import("@/views/estrutura/Estrutura.vue"),
+      meta: {
+        requiresAuth: true,
+        // roles: ['ADMIN', 'GESTOR_SEED'] // Restringir se necessário
+      }
+    },
+    {
       path: "/not-authorized",
       name: "NotAuthorized",
       component: () => import("@/views/defaults/NotAuthorized401.vue"),

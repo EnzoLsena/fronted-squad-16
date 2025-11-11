@@ -40,12 +40,15 @@ const handleLogin = async () => {
     
     // Sucesso
     console.log('Login com sucesso!', response.data);
+
+    // Salva o token
     localStorage.setItem('user_token', response.data.token);
-    localStorage.setItem('user_name', response.data.nome);
-    localStorage.setItem('user_perfil', response.data.perfil);
+
+    // Salva o crachá do usuário (o objeto inteiro) como um texto
+    localStorage.setItem('user_session', JSON.stringify(response.data)); 
 
     // Redireciona
-    await router.push({ path: "/home" });
+    await router.push({ path: "/" });
 
   } catch (error: any) {
     // Erro
@@ -152,8 +155,8 @@ const handleLogin = async () => {
           Entrar
           </VBtn>
           <span class="flex flex-col w-full align-center mt-2 gap-2">
-            <p class="text-sm">Esqueceu sua senha? <router-link to="/" class="text-blue">Clique aqui</router-link></p>
-            <p class="text-sm">Não tem uma conta? <router-link to="/" class="text-blue">Crie uma</router-link></p>
+            <p class="text-sm">Esqueceu sua senha? <router-link to="#" class="text-blue">Clique aqui</router-link></p>
+            <p class="text-sm">Não tem uma conta? <router-link to="/register" class="text-blue">Crie uma</router-link></p>
           </span>
         </VForm>
       </div>
