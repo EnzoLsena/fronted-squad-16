@@ -6,6 +6,8 @@ import {
   PhUserGear,
   PhSignOut,
   PhGear,
+  PhCalendarBlank,
+  PhTreeStructure,
 } from "@phosphor-icons/vue";
 import { useRoute, useRouter } from "vue-router";
 import { computed, ref, onMounted, watch } from "vue";
@@ -149,6 +151,44 @@ const isActiveRoute = (routePath: string) => {
         </div>
         
         <div
+          v-if="userPerfil === 'ADMIN' || userPerfil === 'GESTOR_SEED'"
+          :class="{ 'nav-border-active': isActiveRoute('/competencias') }"
+          class="nav-border-container"
+        >
+          <VListItem
+            to="/competencias" 
+            :class="{ 'nav-item-active': isActiveRoute('/competencias') }"
+            class="nav-item"
+          >
+            <span class="flex align-center gap-3" :class="{ 'text-active': isActiveRoute('/competencias') }">
+              <PhCalendarBlank size="22" :class="{ 'icon-active': isActiveRoute('/competencias') }" />
+              <VListItemTitle :class="{ 'title-active': isActiveRoute('/competencias') }">
+                Competências
+              </VListItemTitle>
+            </span>
+          </VListItem>
+        </div>
+
+        <div
+          v-if="userPerfil === 'ADMIN' || userPerfil === 'GESTOR_SEED'"
+          :class="{ 'nav-border-active': isActiveRoute('/estrutura') }"
+          class="nav-border-container"
+        >
+          <VListItem
+            to="/estrutura" 
+            :class="{ 'nav-item-active': isActiveRoute('/estrutura') }"
+            class="nav-item"
+          >
+            <span class="flex align-center gap-3" :class="{ 'text-active': isActiveRoute('/estrutura') }">
+              <PhTreeStructure size="22" :class="{ 'icon-active': isActiveRoute('/estrutura') }" />
+              <VListItemTitle :class="{ 'title-active': isActiveRoute('/estrutura') }">
+                Estrutura
+              </VListItemTitle>
+            </span>
+          </VListItem>
+        </div>
+
+        <div
           v-if="userPerfil === 'ADMIN' || userPerfil === 'GESTOR_SEED' || userPerfil === 'DIRETOR_IE' || userPerfil === 'ANALISTA_COMPRAS'"
           :class="{ 'nav-border-active': isActiveRoute('/audit') }"
           class="nav-border-container"
@@ -174,7 +214,7 @@ const isActiveRoute = (routePath: string) => {
             
             <VBtn to="/settings" variant="plain">
               <PhGear size="22" />
-              Configuração
+              Configurações
             </VBtn>
 
             <VBtn @click="handleLogout" variant="plain" color="orange">
