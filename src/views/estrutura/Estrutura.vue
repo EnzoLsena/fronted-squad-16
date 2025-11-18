@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import api from '@/services/api';
+import { PhPencilSimple, PhTrash } from "@phosphor-icons/vue";
 
 // Tipos
 interface Setor {
@@ -256,27 +257,37 @@ onMounted(() => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            color="blue"
-            variant="tonal"
-            size="small"
-            class="mr-2"
-            prepend-icon="mdi-pencil"
-            @click="openEditDialog(item)"
-          >
-            Editar
-          </VBtn>
-          <VBtn
-            color="red"
-            variant="tonal"
-            size="small"
-            prepend-icon="mdi-delete"
-            @click="openDeleteDialog(item)"
-          >
-            Deletar
-          </VBtn>
+          <v-tooltip location="top" text="Editar Setor">
+            <template v-slot:activator="{ props }">
+              <VBtn
+                v-bind="props"
+                icon
+                color="blue"
+                variant="text"
+                size="small"
+                @click="openEditDialog(item)"
+              >
+                <PhPencilSimple :size="20" />
+              </VBtn>
+            </template>
+          </v-tooltip>
+
+          <v-tooltip location="top" text="Deletar Setor">
+            <template v-slot:activator="{ props }">
+              <VBtn
+                v-bind="props"
+                icon
+                color="red"
+                variant="text"
+                size="small"
+                @click="openDeleteDialog(item)"
+              >
+                <PhTrash :size="20" />
+              </VBtn>
+            </template>
+          </v-tooltip>
         </template>
-      </VDataTable>
+        </VDataTable>
     </VCard>
 
     <VDialog v-model="dialogForm" max-width="600px" persistent>

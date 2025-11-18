@@ -8,6 +8,7 @@ import {
   PhGear,
   PhCalendarBlank,
   PhTreeStructure,
+  PhToolbox,
 } from "@phosphor-icons/vue";
 import { useRoute, useRouter } from "vue-router";
 import { computed, ref, onMounted, watch } from "vue";
@@ -187,6 +188,25 @@ const isActiveRoute = (routePath: string) => {
             </span>
           </VListItem>
         </div>
+
+        <div
+        v-if="userPerfil === 'ADMIN'"
+        :class="{ 'nav-border-active': isActiveRoute('/itens') }"
+        class="nav-border-container"
+      >
+        <VListItem
+          to="/itens" 
+          :class="{ 'nav-item-active': isActiveRoute('/itens') }"
+          class="nav-item"
+        >
+          <span class="flex align-center gap-3" :class="{ 'text-active': isActiveRoute('/itens') }">
+            <PhToolbox size="22" :class="{ 'icon-active': isActiveRoute('/itens') }" />
+            <VListItemTitle :class="{ 'title-active': isActiveRoute('/itens') }">
+              Gerenciar Itens
+            </VListItemTitle>
+          </span>
+        </VListItem>
+      </div>
 
         <div
           v-if="userPerfil === 'ADMIN' || userPerfil === 'GESTOR_SEED' || userPerfil === 'DIRETOR_IE' || userPerfil === 'ANALISTA_COMPRAS'"

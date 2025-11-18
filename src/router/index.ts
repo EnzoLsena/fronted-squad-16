@@ -51,6 +51,12 @@ const router = createRouter({
       }
     },
     {
+      path: '/itens',
+      name: 'GerenciarItens',
+      component: () => import("@/views/itens/GerenciarItens.vue"), 
+      meta: { requiresAuth: true }
+    },
+    {
       path: "/not-authorized",
       name: "NotAuthorized",
       component: () => import("@/views/defaults/NotAuthorized401.vue"),

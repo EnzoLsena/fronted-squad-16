@@ -2,26 +2,41 @@
 import { ref, onMounted, computed } from 'vue';
 import api from '@/services/api';
 
-// Tipos
+const getAdminData = () => {
+  const sessionData = localStorage.getItem('user_session');
+  if (sessionData) {
+    try {
+      const userData = JSON.parse(sessionData);
+      return {
+        userId: userData.userId as number,
+        userName: userData.name as string
+      };
+    } catch (e) {
+      console.error("Erro ao ler dados da sessão:", e);
+    }
+  }
+  return { userId: null, userName: 'Admin' };
+};
+
+const adminUserId = ref<number | null>(getAdminData().userId);
+const adminUserName = ref<string>(getAdminData().userName);
+
 interface Competencia {
   compId: number;
   ano: number;
   mes: number;
   dataAbertura: string | null;
   dataFechamento: string | null;
-  abertaPor: number; // ID do usuário
-  fechadaPor: number | null; // ID do usuário
+  abertaPor: number;
+  fechadaPor: number | null;
+  dataFim: string; 
+  dataLimite: string;
 }
 
-// Variáveis de Estado
 const competencias = ref<Competencia[]>([]);
 const isLoading = ref(true);
 const errorMessage = ref('');
 const successMessage = ref('');
-
-// Variáveis para dados do Admin (lidos do localStorage)
-const adminUserId = ref<number | null>(null);
-const adminUserName = ref<string>('Admin');
 
 // Estado do Modal de Criar
 const dialogCreate = ref(false);
@@ -29,22 +44,23 @@ const isSubmittingCreate = ref(false);
 const createError = ref('');
 
 // Estado do Modal de Fechar
-const dialogCloseConfirmVisible = ref(false); // O boolean que o VDialog espera
-const itemToClose = ref<Competencia | null>(null); // O item que vamos fechar
+const dialogCloseConfirmVisible = ref(false); 
+const itemToClose = ref<Competencia | null>(null);
 const isSubmittingClose = ref(false);
 
-// Formulário de Nova Competência
 const newCompetenciaForm = ref({
   ano: new Date().getFullYear(),
   mes: new Date().getMonth() + 1, 
+  dataFim: '',
+  dataLimite: '',
 });
 
-// Definição da Tabela
 const headers = [
   { title: 'Status', key: 'status' },
   { title: 'Competência', key: 'nome' },
-  { title: 'Data Abertura', key: 'dataAbertura' },
-  { title: 'Data Fechamento', key: 'dataFechamento' },
+  { title: 'Período (Início)', key: 'dataAbertura' },
+  { title: 'Período (Fim)', key: 'dataFim' },
+  { title: 'Prazo (Limite)', key: 'dataLimite' },
   { title: 'Ações', key: 'actions', sortable: false },
 ];
 
@@ -53,12 +69,11 @@ const mesesDoAno = [
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
 ];
 
-// Funções de API
-
 const fetchCompetencias = async () => {
   isLoading.value = true;
   errorMessage.value = '';
   try {
+    // A API agora retorna os campos 'dataFim' e 'dataLimite'
     const response = await api.get<Competencia[]>('/api/v1/competencias');
     competencias.value = response.data.sort((a, b) => b.ano - a.ano || b.mes - a.mes);
   } catch (error: any) {
@@ -70,10 +85,14 @@ const fetchCompetencias = async () => {
 };
 
 const handleAbrirCompetencia = async () => {
-  // Usa o ID do admin pego do localStorage
   if (!adminUserId.value) {
     createError.value = "Usuário admin não encontrado. Faça login novamente.";
     return;
+  }
+  // Validação simples
+  if (!newCompetenciaForm.value.dataFim || !newCompetenciaForm.value.dataLimite) {
+     createError.value = "Data Fim e Data Limite são obrigatórias.";
+     return;
   }
   
   isSubmittingCreate.value = true;
@@ -83,8 +102,10 @@ const handleAbrirCompetencia = async () => {
   const dto = {
     ano: newCompetenciaForm.value.ano,
     mes: newCompetenciaForm.value.mes,
-    abertaPor: adminUserId.value, // ID do admin logado
-    dataAbertura: null 
+    abertaPor: adminUserId.value,
+    dataAbertura: null, // Backend cuida disso
+    dataFim: newCompetenciaForm.value.dataFim,
+    dataLimite: newCompetenciaForm.value.dataLimite
   };
 
   try {
@@ -104,7 +125,6 @@ const handleAbrirCompetencia = async () => {
   }
 };
 
-// Lógica de Fechamento
 const handleFecharCompetencia = async () => {
   if (!itemToClose.value || !adminUserId.value) {
     errorMessage.value = "Erro interno: ID do usuário ou da competência não encontrado.";
@@ -117,7 +137,7 @@ const handleFecharCompetencia = async () => {
 
   const compId = itemToClose.value.compId;
   const dto = {
-    fechadaPor: adminUserId.value, // ID do admin logado
+    fechadaPor: adminUserId.value,
     dataFechamento: null
   };
 
@@ -134,12 +154,10 @@ const handleFecharCompetencia = async () => {
     }
   } finally {
     isSubmittingClose.value = false;
-    dialogCloseConfirmVisible.value = false; // Fecha o modal
-    itemToClose.value = null; // Limpa o item
+    dialogCloseConfirmVisible.value = false; 
+    itemToClose.value = null; 
   }
 };
-
-// Funções de Formatação (Helpers)
 
 const formatarNome = (comp: { ano: number, mes: number }) => {
   if (!comp) return 'N/A';
@@ -154,7 +172,27 @@ const formatarData = (dataISO: string | null) => {
 };
 
 const getStatus = (comp: Competencia) => {
-  return comp.dataFechamento ? 'Fechada' : 'Aberta';
+  if (comp.dataFechamento) return 'Fechada';
+
+  if (!comp.dataFim) return 'Aberta';
+  
+  const hoje = new Date();
+  const dataFim = new Date(comp.dataFim);
+  if (hoje > dataFim) return 'Prazo Encerrado'; // Ex: Escolas não podem mais preencher
+
+  return 'Aberta';
+};
+
+const getStatusColor = (comp: Competencia) => {
+  if (comp.dataFechamento) return 'red';
+
+  if (!comp.dataFim) return 'green';
+  
+  const hoje = new Date();
+  const dataFim = new Date(comp.dataFim);
+  if (hoje > dataFim) return 'orange';
+
+  return 'green';
 };
 
 // Função para abrir o modal de confirmação
@@ -163,30 +201,8 @@ const openCloseConfirm = (item: Competencia) => {
   dialogCloseConfirmVisible.value = true;
 };
 
-// Ler o Admin do localStorage (igual ao App.vue)
-const loadAdminData = () => {
-  const sessionData = localStorage.getItem('user_session');
-  if (sessionData) {
-    try {
-      const userData = JSON.parse(sessionData);
-      adminUserId.value = userData.userId; // Esperamos que o ID esteja no crachá
-      adminUserName.value = userData.name || 'Admin';
-      
-      // Se o userId não estiver no crachá, mas o token estiver
-      if (!adminUserId.value && userData.token) {
-        // Lógica de fallback (ex: decodificar token)
-      }
-
-    } catch (e) {
-      console.error("Erro ao ler dados da sessão:", e);
-    }
-  }
-};
-
-
 // Ciclo de Vida
 onMounted(() => {
-  loadAdminData(); // Carrega os dados do admin primeiro
   fetchCompetencias();
 });
 </script>
@@ -226,7 +242,7 @@ onMounted(() => {
       >
         <template #item.status="{ item }">
           <VChip 
-            :color="getStatus(item) === 'Aberta' ? 'green' : 'red'" 
+            :color="getStatusColor(item)" 
             variant="tonal" 
             size="small"
           >
@@ -240,6 +256,12 @@ onMounted(() => {
 
         <template #item.dataAbertura="{ item }">
           <span>{{ formatarData(item.dataAbertura) }}</span>
+        </template>
+        <template #item.dataFim="{ item }">
+          <span>{{ formatarData(item.dataFim) }}</span>
+        </template>
+        <template #item.dataLimite="{ item }">
+          <span>{{ formatarData(item.dataLimite) }}</span>
         </template>
         <template #item.dataFechamento="{ item }">
           <span>{{ formatarData(item.dataFechamento) }}</span>
@@ -295,7 +317,25 @@ onMounted(() => {
               />
             </VCol>
           </VRow>
-          <p class="text-caption text-medium-emphasis mt-2">
+          
+          <VTextField
+            label="Data Fim (Prazo Escolas)"
+            v-model="newCompetenciaForm.dataFim"
+            type="date"
+            class="mt-4"
+            hint="Até quando as escolas podem preencher."
+            persistent-hint
+          />
+          <VTextField
+            label="Data Limite (Prazo Admin)"
+            v-model="newCompetenciaForm.dataLimite"
+            type="date"
+            class="mt-4"
+            hint="Prazo final para o Admin fechar o mês."
+            persistent-hint
+          />
+
+          <p class="text-caption text-medium-emphasis mt-4">
             Nota: O usuário '{{ adminUserName }}' será registrado como o responsável pela abertura.
           </p>
         </VCardText>
