@@ -1,36 +1,92 @@
 <script setup lang="ts">
 import {
   PhHouse,
-  PhGraduationCap,
   PhPackage,
   PhClockCounterClockwise,
   PhUserGear,
   PhSignOut,
   PhGear,
+  PhCalendarBlank,
+  PhTreeStructure,
+  PhToolbox,
 } from "@phosphor-icons/vue";
-import { useRoute } from "vue-router";
-import { computed } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { computed, ref, onMounted, watch } from "vue";
 
 const route = useRoute();
+const router = useRouter();
 
+// LÓGICA DE PERMISSÃO ATUALIZADA (Ler o Crachá)
+const userPerfil = ref<string | null>(null);
+const userName = ref<string | null>(null);
+
+// Função para ler os dados da Sessão
+const updateUserData = () => {
+  const sessionData = localStorage.getItem('user_session'); // 1. Pega o crachá
+
+  if (sessionData) {
+    // 2. Se o crachá existe, lê ele
+    try {
+      const userData = JSON.parse(sessionData); // Converte o texto de volta para objeto
+      userPerfil.value = userData.perfil; // Ex: 'ADMIN'
+      userName.value = userData.name;     // Ex: 'Admin SEED'
+    } catch (e) {
+      console.error("Erro ao ler dados da sessão:", e);
+      clearSession(); // Limpa se estiver corrompido
+    }
+  } else {
+    // 3. Se não há crachá, limpa os dados
+    userPerfil.value = null;
+    userName.value = null;
+  }
+};
+
+// Função de Logout (agora limpa o crachá também)
+const clearSession = () => {
+  localStorage.removeItem('user_token');
+  localStorage.removeItem('user_session'); // Limpa o crachá
+  userPerfil.value = null;
+  userName.value = null;
+};
+
+const handleLogout = () => {
+  clearSession();
+  router.push('/login');
+};
+
+// Roda a função quando monta (F5)
+onMounted(() => {
+  updateUserData();
+});
+
+// Roda a função quando a rota muda (pós-login)
+watch(
+  () => route.name,
+  () => {
+    updateUserData();
+  }
+);
+
+// Lógica para esconder a Sidebar
 const layoutlessRouteNames = [
   "Login",
   "Register",
   "NotAuthorized",
   "RequestedCreateAccount"
 ];
-
 const isLayoutlessPage = computed(() => layoutlessRouteNames.includes((route.name as string) || ""));
-
 const isActiveRoute = (routePath: string) => {
   return route.path === routePath;
 };
 </script>
+
 <template>
   <div v-if="isLayoutlessPage" class="h-screen">
     <router-view />
   </div>
+
   <VLayout v-else class="rounded-md border">
+    
     <VNavigationDrawer
       class="bg-[linear-gradient(180deg,var(--color-primary)_0%,var(--color-secondary)_23.44%,var(--color-terciary)_100%)] text-white"
       permanent
@@ -38,6 +94,7 @@ const isActiveRoute = (routePath: string) => {
       <div class="w-full flex justify-start align-center h-[8rem] p-5">
         <img src="../src/assets/images/logo.svg" alt="" class="w-50 h-40" />
       </div>
+
       <VList nav>
         <div
           :class="{ 'nav-border-active': isActiveRoute('/') }"
@@ -48,129 +105,139 @@ const isActiveRoute = (routePath: string) => {
             :class="{ 'nav-item-active': isActiveRoute('/') }"
             class="nav-item"
           >
-            <span
-              class="flex align-center gap-3"
-              :class="{ 'text-active': isActiveRoute('/') }"
-            >
-              <PhHouse
-                size="22"
-                :class="{ 'icon-active': isActiveRoute('/') }"
-              />
+            <span class="flex align-center gap-3" :class="{ 'text-active': isActiveRoute('/') }">
+              <PhHouse size="22" :class="{ 'icon-active': isActiveRoute('/') }" />
               <VListItemTitle :class="{ 'title-active': isActiveRoute('/') }">
                 Principal
               </VListItemTitle>
             </span>
           </VListItem>
         </div>
+
         <div
-          :class="{ 'nav-border-active': isActiveRoute('/logs') }"
+          v-if="userPerfil === 'ADMIN' || userPerfil === 'GESTOR_SEED' || userPerfil === 'DIRETOR_IE' || userPerfil === 'USUARIO'"
+          :class="{ 'nav-border-active': isActiveRoute('/combo') }"
           class="nav-border-container"
         >
           <VListItem
-            to="/logs"
-            :class="{ 'nav-item-active': isActiveRoute('/logs') }"
+            to="/combo" :class="{ 'nav-item-active': isActiveRoute('/combo') }"
             class="nav-item"
           >
-            <span
-              class="flex align-center gap-3"
-              :class="{ 'text-active': isActiveRoute('/logs') }"
-            >
-              <PhGraduationCap
-                size="22"
-                :class="{ 'icon-active': isActiveRoute('/logs') }"
-              />
-              <VListItemTitle
-                :class="{ 'title-active': isActiveRoute('/logs') }"
-              >
-                Instituições
-              </VListItemTitle>
-            </span>
-          </VListItem>
-        </div>
-        <div
-          :class="{ 'nav-border-active': isActiveRoute('/alerts') }"
-          class="nav-border-container"
-        >
-          <VListItem
-            to="/alerts"
-            :class="{ 'nav-item-active': isActiveRoute('/alerts') }"
-            class="nav-item"
-          >
-            <span
-              class="flex align-center gap-3"
-              :class="{ 'text-active': isActiveRoute('/alerts') }"
-            >
-              <PhClockCounterClockwise
-                size="22"
-                :class="{ 'icon-active': isActiveRoute('/alerts') }"
-              />
-              <VListItemTitle
-                :class="{ 'title-active': isActiveRoute('/alerts') }"
-              >
-                Auditoria
-              </VListItemTitle>
-            </span>
-          </VListItem>
-        </div>
-        <div
-          :class="{ 'nav-border-active': isActiveRoute('/roles-alerts') }"
-          class="nav-border-container"
-        >
-          <VListItem
-            to="/roles-alerts"
-            :class="{ 'nav-item-active': isActiveRoute('/roles-alerts') }"
-            class="nav-item"
-          >
-            <span
-              class="flex align-center gap-3"
-              :class="{ 'text-active': isActiveRoute('/roles-alerts') }"
-            >
-              <PhPackage
-                size="22"
-                :class="{ 'icon-active': isActiveRoute('/roles-alerts') }"
-              />
-              <VListItemTitle
-                :class="{ 'title-active': isActiveRoute('/roles-alerts') }"
-              >
+            <span class="flex align-center gap-3" :class="{ 'text-active': isActiveRoute('/combo') }">
+              <PhPackage size="22" :class="{ 'icon-active': isActiveRoute('/combo') }" />
+              <VListItemTitle :class="{ 'title-active': isActiveRoute('/combo') }">
                 Combos
               </VListItemTitle>
             </span>
           </VListItem>
         </div>
+
         <div
+          v-if="userPerfil === 'ADMIN'"
           :class="{ 'nav-border-active': isActiveRoute('/permissions') }"
           class="nav-border-container"
         >
           <VListItem
-            to="/permissions"
+            to="/permissions" 
             :class="{ 'nav-item-active': isActiveRoute('/permissions') }"
             class="nav-item"
           >
-            <span
-              class="flex align-center gap-3"
-              :class="{ 'text-active': isActiveRoute('/permissions') }"
-            >
-              <PhUserGear
-                size="22"
-                :class="{ 'icon-active': isActiveRoute('/permissions') }"
-              />
-              <VListItemTitle
-                :class="{ 'title-active': isActiveRoute('/permissions') }"
-              >
+            <span class="flex align-center gap-3" :class="{ 'text-active': isActiveRoute('/permissions') }">
+              <PhUserGear size="22" :class="{ 'icon-active': isActiveRoute('/permissions') }" />
+              <VListItemTitle :class="{ 'title-active': isActiveRoute('/permissions') }">
                 Gerenciar Perfis
               </VListItemTitle>
             </span>
           </VListItem>
         </div>
+        
+        <div
+          v-if="userPerfil === 'ADMIN' || userPerfil === 'GESTOR_SEED'"
+          :class="{ 'nav-border-active': isActiveRoute('/competencias') }"
+          class="nav-border-container"
+        >
+          <VListItem
+            to="/competencias" 
+            :class="{ 'nav-item-active': isActiveRoute('/competencias') }"
+            class="nav-item"
+          >
+            <span class="flex align-center gap-3" :class="{ 'text-active': isActiveRoute('/competencias') }">
+              <PhCalendarBlank size="22" :class="{ 'icon-active': isActiveRoute('/competencias') }" />
+              <VListItemTitle :class="{ 'title-active': isActiveRoute('/competencias') }">
+                Competências
+              </VListItemTitle>
+            </span>
+          </VListItem>
+        </div>
+
+        <div
+          v-if="userPerfil === 'ADMIN' || userPerfil === 'GESTOR_SEED'"
+          :class="{ 'nav-border-active': isActiveRoute('/estrutura') }"
+          class="nav-border-container"
+        >
+          <VListItem
+            to="/estrutura" 
+            :class="{ 'nav-item-active': isActiveRoute('/estrutura') }"
+            class="nav-item"
+          >
+            <span class="flex align-center gap-3" :class="{ 'text-active': isActiveRoute('/estrutura') }">
+              <PhTreeStructure size="22" :class="{ 'icon-active': isActiveRoute('/estrutura') }" />
+              <VListItemTitle :class="{ 'title-active': isActiveRoute('/estrutura') }">
+                Estrutura
+              </VListItemTitle>
+            </span>
+          </VListItem>
+        </div>
+
+        <div
+        v-if="userPerfil === 'ADMIN'"
+        :class="{ 'nav-border-active': isActiveRoute('/itens') }"
+        class="nav-border-container"
+      >
+        <VListItem
+          to="/itens" 
+          :class="{ 'nav-item-active': isActiveRoute('/itens') }"
+          class="nav-item"
+        >
+          <span class="flex align-center gap-3" :class="{ 'text-active': isActiveRoute('/itens') }">
+            <PhToolbox size="22" :class="{ 'icon-active': isActiveRoute('/itens') }" />
+            <VListItemTitle :class="{ 'title-active': isActiveRoute('/itens') }">
+              Gerenciar Itens
+            </VListItemTitle>
+          </span>
+        </VListItem>
+      </div>
+
+        <div
+          v-if="userPerfil === 'ADMIN' || userPerfil === 'GESTOR_SEED' || userPerfil === 'DIRETOR_IE' || userPerfil === 'ANALISTA_COMPRAS'"
+          :class="{ 'nav-border-active': isActiveRoute('/audit') }"
+          class="nav-border-container"
+        >
+          <VListItem
+            to="/audit" :class="{ 'nav-item-active': isActiveRoute('/audit') }"
+            class="nav-item"
+          >
+            <span class="flex align-center gap-3" :class="{ 'text-active': isActiveRoute('/audit') }">
+              <PhClockCounterClockwise size="22" :class="{ 'icon-active': isActiveRoute('/audit') }" />
+              <VListItemTitle :class="{ 'title-active': isActiveRoute('/audit') }">
+                Histórico
+              </VListItemTitle>
+            </span>
+          </VListItem>
+        </div>
+
       </VList>
+
       <template v-slot:append>
         <div class="p-2 flex align-center justify-center ">
           <span class="flex flex-col align-start ">
-            <VBtn to="/login" variant="plain">
-              <PhGear  size="22" />
-              Configuração
+            
+            <VBtn to="/settings" variant="plain">
+              <PhGear size="22" />
+              Configurações
             </VBtn>
-            <VBtn to="/login" variant="plain" color="orange">
+
+            <VBtn @click="handleLogout" variant="plain" color="orange">
               <PhSignOut size="22" />
               Sair
             </VBtn>
@@ -183,11 +250,11 @@ const isActiveRoute = (routePath: string) => {
       <div class="flex justify-end w-full">
         <VList>
           <VListItem>
-            <p>Professor</p>
+            <p>{{ userName || 'Usuário' }}</p>
             <template #append>
               <VAvatar>
                 <VImg
-                  alt="John"
+                  alt="Avatar"
                   src="https://cdn.vuetifyjs.com/images/john.jpg"
                 ></VImg>
               </VAvatar>

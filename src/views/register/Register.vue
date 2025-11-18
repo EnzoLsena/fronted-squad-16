@@ -3,54 +3,81 @@ import { ref, computed } from "vue";
 import {
   PhUser,
   PhLock,
-  PhEyeClosed,
-  PhEye,
   PhEnvelope,
   PhPhone,
   PhMapPin,
   PhCalendar,
   PhCaretRight,
+  PhChatText,
 } from "@phosphor-icons/vue";
 import { useRouter } from "vue-router";
+import axios from 'axios';
 
 const router = useRouter();
+const API_URL = 'http://localhost:5046';
 
+// O form de acordo com o DTO do Backend
 const form = ref({
-  fullName: "",
+  nomeCompleto: "",
   email: "",
-  phone: "",
-  address: "",
-  birthDate: "",
-  password: "",
+  perfilDesejadoId: null,
+  justificativa: "" 
 });
 
 const year = new Date().getFullYear();
-const showPassword = ref(false);
 const isLoading = ref(false);
-const isValid = ref(false); 
+const isValid = ref(false);
+const errorMessage = ref('');
 
+// IDs corretos do mock_insert.sql
+const perfisDisponiveis = ref([
+  { id: 4, nome: 'Diretor de IE' },
+  { id: 5, nome: 'Analista de Compras' },
+  { id: 6, nome: 'Usuário Padrão (IE)' }
+]);
+
+// Regras de validação
 const required = (v: string) => !!v || "Obrigatório";
 const emailRule = (v: string) => /.+@.+\..+/.test(v) || "E-mail inválido";
 
+// Computada atualizada para o novo formulário
 const isFormComplete = computed(() => {
-  return Object.values(form.value).every(
-    (v) => v && v.toString().trim() !== ""
-  );
+  return form.value.nomeCompleto && form.value.email && form.value.perfilDesejadoId && form.value.justificativa;
 });
 
 const handleRequestAccess = async () => {
   if (!isFormComplete.value) return;
+  
   isLoading.value = true;
+  errorMessage.value = '';
+
   try {
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await axios.post(
+      `${API_URL}/api/v1/solicitacoes-acesso`,
+      {
+        NomeCompleto: form.value.nomeCompleto,
+        Email: form.value.email,
+        Justificativa: form.value.justificativa,
+        PerfilDesejadoId: form.value.perfilDesejadoId 
+      }
+    );
+
+    // Sucesso - Redireciona
     router.push({ path: "/requested-account" });
-  } catch (error) {
+
+  } catch (error: any) {
     console.error(error);
+    if (error.response && error.response.status === 409) {
+      errorMessage.value = 'Este e-mail já está cadastrado ou possui uma solicitação pendente.';
+    } else {
+      errorMessage.value = 'Erro ao enviar solicitação. Tente novamente mais tarde.';
+    }
   } finally {
     isLoading.value = false;
   }
 };
 </script>
+
 <template>
   <div class="min-h-screen bg-white flex w-[100%]">
     <div
@@ -69,17 +96,20 @@ const handleRequestAccess = async () => {
         </p>
       </div>
     </div>
+
     <div
       class="flex-1 flex items-center justify-center px-8 lg:px-16 bg-white w-[66%]"
     >
       <div class="w-full max-w-4xl">
         <div class="flex flex-col items-center mb-8">
-          <h1 class="font-bold text-4xl text-center">Cadastrar conta</h1>
+          <h1 class="font-bold text-4xl text-center">Solicitar Acesso</h1>
         </div>
+
         <VForm @submit.prevent="handleRequestAccess" v-model="isValid">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            
             <VTextField
-              v-model="form.fullName"
+              v-model="form.nomeCompleto"
               label="Nome completo"
               type="text"
               variant="outlined"
@@ -102,83 +132,63 @@ const handleRequestAccess = async () => {
               </template>
             </VTextField>
 
-            <VTextField
-              v-model="form.phone"
-              label="Telefone"
-              type="tel"
+            <VSelect
+              v-model="form.perfilDesejadoId"
+              label="Perfil desejado"
+              :items="perfisDisponiveis"
+              item-title="nome"
+              item-value="id"
               variant="outlined"
               :rules="[required]"
+              class="md:col-span-2"
             >
               <template #prepend-inner>
-                <PhPhone class="w-5 h-5 text-gray-500" />
+                <PhUser class="w-5 h-5 text-gray-500" />
               </template>
-            </VTextField>
+            </VSelect>
 
-            <VTextField
-              v-model="form.address"
-              label="Endereço"
-              type="text"
+            <VTextarea
+              v-model="form.justificativa"
+              label="Justificativa"
               variant="outlined"
               :rules="[required]"
+              class="md:col-span-2"
+              rows="3"
             >
               <template #prepend-inner>
-                <PhMapPin class="w-5 h-5 text-gray-500" />
+                <PhChatText class="w-5 h-5 text-gray-500" />
               </template>
-            </VTextField>
+            </VTextarea>
 
-            <VDateInput
-              v-model="form.birthDate"
-              label="Data de nascimento"
-              variant="outlined"
-              :rules="[required]"
-              class="md:col-span-1"
-            >
-              <template #prepend-inner>
-                <PhCalendar class="w-5 h-5 text-gray-500" />
-              </template>
-            </VDateInput>
-
-            <VTextField
-              v-model="form.password"
-              label="Senha"
-              :type="showPassword ? 'text' : 'password'"
-              variant="outlined"
-              :rules="[required]"
-            >
-              <template #prepend-inner>
-                <PhLock class="w-5 h-5 text-gray-500" />
-              </template>
-              <template #append-inner>
-                <VBtn
-                  @click="showPassword = !showPassword"
-                  icon
-                  variant="text"
-                  size="small"
-                  class="text-gray-500"
-                >
-                  <PhEyeClosed v-if="!showPassword" class="w-5 h-5" />
-                  <PhEye v-else class="w-5 h-5" />
-                </VBtn>
-              </template>
-            </VTextField>
           </div>
+
+          <VAlert
+            v-if="errorMessage"
+            type="error"
+            variant="tonal"
+            class="mb-4"
+          >
+            {{ errorMessage }}
+          </VAlert>
+
+          <div class="w-full justify-center">
+              <VBtn
+                @click="handleRequestAccess"
+                @keydown.enter="handleRequestAccess"
+                type="submit"
+                :loading="isLoading"
+                color="primary"
+                class="w-full rounded-lg font-medium hover:bg-primary transition"
+                :disabled="!isFormComplete || isLoading"
+                size="large"
+              >
+                Solicitar acesso
+                <PhCaretRight size="22" />
+              </VBtn>
+          </div>
+
         </VForm>
-        <div class="w-full justify-center">
-            <VBtn
-              @click="handleRequestAccess"
-              @keydown.enter="handleRequestAccess"
-              type="submit"
-              :loading="isLoading"
-              color="primary"
-              class="w-full rounded-lg font-medium hover:bg-primary transition"
-              :disabled="!isFormComplete || isLoading"
-              size="large"
-            >
-              Solicitar acesso
-              <PhCaretRight size="22" />
-            </VBtn>
-        </div>
+      </div>
     </div>
-</div>
-</div>
+  </div>
 </template>
