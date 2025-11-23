@@ -29,6 +29,46 @@ const router = createRouter({
       component: () => import("@/views/settings/Settings.vue"),
     },
     {
+      path: "/permissions",
+      name: "Permissions",
+      component: () => import("@/views/permissions/Permissions.vue"),
+    },
+    {
+      path: "/competencias",
+      name: "Competencias",
+      component: () => import("@/views/competencia/Competencia.vue"),
+      meta: {
+        requiresAuth: true,
+      }
+    },
+    {
+      path: "/estrutura",
+      name: "Estrutura",
+      component: () => import("@/views/estrutura/Estrutura.vue"),
+      meta: {
+        requiresAuth: true,
+        // roles: ['ADMIN', 'GESTOR_SEED'] // Restringir se necessário
+      }
+    },
+    {
+      path: '/itens',
+      name: 'GerenciarItens',
+      component: () => import("@/views/itens/GerenciarItens.vue"), 
+      meta: { requiresAuth: true }
+    },
+    {
+      path: "/alunos",
+      name: "Alunos",
+      component: () => import("@/views/alunos/Alunos.vue"),
+      meta: { requiresAuth: true }
+    },
+    {
+      path: "/lancamento-gastos",
+      name: "LancamentoGastos",
+      component: () => import("@/views/gastos/PreencherGasto.vue"),
+      meta: { requiresAuth: true }
+    },
+    {
       path: "/not-authorized",
       name: "NotAuthorized",
       component: () => import("@/views/defaults/NotAuthorized401.vue"),

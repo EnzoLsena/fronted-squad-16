@@ -23,13 +23,12 @@ const isValid = ref(false);
 // Ref para a mensagem de erro
 const errorMessage = ref('');
 
-// Função handleLogin real
+// Função handleLogin
 const handleLogin = async () => {
   isLoading.value = true;
-  errorMessage.value = ''; // Limpa erros antigos
+  errorMessage.value = ''; 
 
   try {
-    // A chamada real do Axios
     const response = await axios.post(
       `${API_URL}/api/v1/auth/login`, 
       {
@@ -38,17 +37,24 @@ const handleLogin = async () => {
       }
     );
     
-    // Sucesso
     console.log('Login com sucesso!', response.data);
-    localStorage.setItem('user_token', response.data.token);
-    localStorage.setItem('user_name', response.data.nome);
-    localStorage.setItem('user_perfil', response.data.perfil);
 
-    // Redireciona
-    await router.push({ path: "/home" });
+    // Salva o token
+    localStorage.setItem('user_token', response.data.token);
+
+    const sessionData = {
+        token: response.data.token,
+        name: response.data.name,
+        perfil: response.data.perfil,
+        userId: response.data.userId,
+        setorId: response.data.setorId
+    };
+
+    localStorage.setItem('user_session', JSON.stringify(sessionData)); 
+
+    await router.push({ path: "/" });
 
   } catch (error: any) {
-    // Erro
     console.error('Falha no login:', error);
     if (error.response && error.response.status === 401) {
       errorMessage.value = 'E-mail ou senha inválidos.';
@@ -58,7 +64,6 @@ const handleLogin = async () => {
       errorMessage.value = 'Erro ao tentar fazer login.';
     }
   } finally {
-    // Para o loading
     isLoading.value = false;
   }
 };
@@ -152,8 +157,8 @@ const handleLogin = async () => {
           Entrar
           </VBtn>
           <span class="flex flex-col w-full align-center mt-2 gap-2">
-            <p class="text-sm">Esqueceu sua senha? <router-link to="/" class="text-blue">Clique aqui</router-link></p>
-            <p class="text-sm">Não tem uma conta? <router-link to="/" class="text-blue">Crie uma</router-link></p>
+            <p class="text-sm">Esqueceu sua senha? <router-link to="#" class="text-blue">Clique aqui</router-link></p>
+            <p class="text-sm">Não tem uma conta? <router-link to="/register" class="text-blue">Crie uma</router-link></p>
           </span>
         </VForm>
       </div>
