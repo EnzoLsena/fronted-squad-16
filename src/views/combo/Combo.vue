@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue';
 import api from '@/services/api';
 import { PhPencilSimple, PhTrash, PhPlus, PhX } from "@phosphor-icons/vue";
 
+// Tipos
 interface Combo {
   comboId: number;
   descricao: string;
@@ -32,20 +33,27 @@ interface Item {
   descricao: string;
 }
 
+// Estado
 const combos = ref<Combo[]>([]);
 const isLoading = ref(true);
 const errorMessage = ref('');
 
+// Catálogos
 const allSetores = ref<Setor[]>([]);
 const allCompetencias = ref<Competencia[]>([]);
 const allItens = ref<Item[]>([]); 
 const isLoadingCatalogs = ref(true); 
 
+// Modal
 const dialogCreate = ref(false); 
-const isCreating = ref(false); 
-const createError = ref(''); 
+const isSubmitting = ref(false);
+const formError = ref(''); 
 
-const newCombo = ref({
+// Estado da Edição
+const editingId = ref<number | null>(null);
+const isEditMode = computed(() => !!editingId.value);
+
+const form = ref({
   descricao: '',
   setorId: null as number | null, 
   competenciaId: null as number | null,
@@ -53,10 +61,11 @@ const newCombo = ref({
 });
 
 const newItem = ref({
-  itemId: null as number | null, 
+  itemId: null as number | null,
   quantidade: 1
 });
 
+// Tabela
 const headers = [
   { title: 'Descrição do combo', key: 'descricao' },
   { title: 'Setor', key: 'setorId' }, 
@@ -64,6 +73,7 @@ const headers = [
   { title: 'Ações', key: 'actions', sortable: false, align: 'end' as const },
 ];
 
+// Helpers
 const mesesDoAno = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
@@ -92,9 +102,7 @@ const getItemNome = (id: number | null) => {
   return item ? item.nome : `Item ID: ${id}`;
 };
 
-
-// Funções de API
-
+// API
 const fetchCombos = async () => {
   isLoading.value = true;
   errorMessage.value = '';
@@ -117,19 +125,18 @@ const fetchCatalogs = async () => {
       api.get<Competencia[]>('/api/v1/competencias'),
       api.get<Item[]>('/api/v1/itens') 
     ]);
-    
     allSetores.value = setoresRes.data;
     allCompetencias.value = compRes.data.sort((a, b) => b.ano - a.ano || b.mes - a.mes);
     allItens.value = itensRes.data; 
-
   } catch (error) {
     console.error("Erro ao buscar catálogos:", error);
-    errorMessage.value = "Erro ao carregar dados de Setores, Competências ou Itens.";
+    errorMessage.value = "Erro ao carregar dados de referência.";
   } finally {
     isLoadingCatalogs.value = false;
   }
 };
 
+// Dropdowns
 const competenciaOptions = computed(() => {
   return allCompetencias.value.map(comp => ({
     value: comp.compId,
@@ -147,94 +154,140 @@ const setorOptions = computed(() => {
 const itemOptions = computed(() => {
   return allItens.value.map(item => ({
     value: item.itemId,
-    title: item.nome
+    title: item.nome 
   }));
 });
 
-const handleEdit = (item: Combo) => {
-  alert(`Editar combo: ${item.descricao}. (Ainda em desenvolvimento)`);
-};
-
-const handleDelete = async (item: Combo) => {
-  errorMessage.value = ''; 
-  if (confirm(`Tem certeza que deseja deletar o combo "${item.descricao}"?`)) {
-    try {
-      await api.delete(`/api/v1/combos/${item.comboId}`);
-      combos.value = combos.value.filter(
-        c => c.comboId !== item.comboId
-      );
-    } catch (error: any) {
-      console.error("Erro ao deletar combo:", error);
-      if (error.response && error.response.data?.error) {
-        errorMessage.value = error.response.data.error;
-      } else {
-        errorMessage.value = "Não foi possível deletar o combo.";
-      }
-    } 
-  }
-};
-
+// Ações
 const openCreateDialog = () => {
-  newCombo.value = {
+  editingId.value = null;
+  form.value = {
     descricao: '',
-    setorId: null,
+    setorId: null, 
     competenciaId: null,
     itens: []
   };
   newItem.value = { itemId: null, quantidade: 1 };
-  createError.value = ''; 
+  formError.value = ''; 
   dialogCreate.value = true; 
-  isCreating.value = false; 
 };
 
+const handleEdit = async (item: Combo) => {
+  isSubmitting.value = true;
+  formError.value = '';
+  
+  try {
+    // Busca os detalhes do combo (incluindo os itens)
+    const response = await api.get(`/api/v1/combos/${item.comboId}`);
+    const dadosCompletos = response.data;
+
+    // Preenche o formulário
+    editingId.value = item.comboId;
+    form.value = {
+      descricao: dadosCompletos.descricao,
+      setorId: dadosCompletos.setorId, // O valor do Setor original é mantido aqui
+      competenciaId: dadosCompletos.competenciaId,
+      itens: dadosCompletos.itens || [] // Carrega os itens existentes
+    };
+    
+    newItem.value = { itemId: null, quantidade: 1 };
+    dialogCreate.value = true; // Abre o modal
+
+  } catch (error) {
+    console.error("Erro ao carregar detalhes do combo:", error);
+    alert("Erro ao carregar os itens deste combo.");
+  } finally {
+    isSubmitting.value = false;
+  }
+};
+
+const handleDelete = async (item: Combo) => {
+  if (!confirm(`Tem certeza que deseja deletar o combo "${item.descricao}"?`)) return;
+
+  try {
+    await api.delete(`/api/v1/combos/${item.comboId}`);
+    combos.value = combos.value.filter(c => c.comboId !== item.comboId);
+  } catch (error: any) {
+    console.error("Erro ao deletar combo:", error);
+    if (error.response?.data?.error) {
+      alert("Erro: " + error.response.data.error);
+    } else {
+      alert("Não foi possível deletar o combo.");
+    }
+  } 
+};
+
+// Manipulação de Itens no Modal
 const handleAddItemToCombo = () => {
-  if (!newItem.value.itemId || !newItem.value.quantidade) {
-    createError.value = "Selecione um Item e a Quantidade.";
+  if (!newItem.value.itemId) {
+    formError.value = "Selecione um Item.";
     return;
   }
-  newCombo.value.itens.push({
+  
+  const jaExiste = form.value.itens.some(i => i.itemId === newItem.value.itemId);
+  if(jaExiste) {
+      formError.value = "Este item já está na lista.";
+      return;
+  }
+
+  form.value.itens.push({
     itemId: newItem.value.itemId,
-    quantidade: newItem.value.quantidade
+    quantidade: 1 // Quantidade padrão fixa
   });
+  
   newItem.value = { itemId: null, quantidade: 1 };
-  createError.value = '';
+  formError.value = '';
 };
 
 const handleRemoveItemFromCombo = (index: number) => {
-  newCombo.value.itens.splice(index, 1);
+  form.value.itens.splice(index, 1);
 };
 
-const handleCreateCombo = async () => {
-  isCreating.value = true; 
-  createError.value = ''; 
+// SALVAR (CRIAR OU EDITAR)
+const handleSave = async () => {
+  formError.value = ''; 
 
-  if (!newCombo.value.competenciaId || !newCombo.value.setorId) {
-    createError.value = "Setor e Competência são obrigatórios.";
-    isCreating.value = false;
+  if (!form.value.descricao) { 
+    formError.value = "Preencha a Descrição.";
     return;
   }
-  if (newCombo.value.itens.length === 0) {
-     createError.value = "Você deve adicionar pelo menos um item ao combo.";
-     isCreating.value = false;
+  
+  // O SetorId precisa estar preenchido para a API salvar
+  if (!form.value.setorId) {
+    formError.value = "O Setor não está definido. Verifique se o combo foi carregado corretamente.";
+    return;
+  }
+    
+  if (form.value.itens.length === 0) {
+     formError.value = "Adicione pelo menos um item ao combo.";
      return;
   }
 
+  isSubmitting.value = true; 
+
   try {
-    await api.post('/api/v1/combos', newCombo.value);
-    dialogCreate.value = false; 
-    fetchCombos(); 
-  } catch (error: any) {
-    console.error("Erro ao criar combo:", error);
-    if (error.response && error.response.data?.error) {
-      createError.value = error.response.data.error;
+    if (isEditMode.value) {
+      // MODO EDIÇÃO (PUT)
+      await api.put(`/api/v1/combos/${editingId.value}`, form.value);
     } else {
-      createError.value = "Erro ao salvar combo. Verifique os dados e tente novamente.";
+      // MODO CRIAÇÃO (POST)
+      await api.post('/api/v1/combos', form.value);
     }
-  } finally {
-    isCreating.value = false; 
+    
+    dialogCreate.value = false; 
+    fetchCombos(); // Atualiza a lista
+
+  } catch (error: any) { 
+    console.error("Erro ao salvar combo:", error);
+    if (error.response?.data?.error) {
+      formError.value = error.response.data.error;
+    } else {
+      formError.value = "Erro ao salvar. Verifique os dados.";
+    }
+  } finally { 
+    isSubmitting.value = false; 
   }
 };
-
 
 onMounted(() => {
   fetchCombos();
@@ -256,9 +309,7 @@ onMounted(() => {
     </VRow>
     
     <VCard class="rounded-lg">
-      <VCardTitle>
-        Lista de Combos
-      </VCardTitle>
+      <VCardTitle>Lista de Combos</VCardTitle>
       
       <VCardText>
         <div v-if="isLoading || isLoadingCatalogs" class="text-center py-8">
@@ -295,71 +346,57 @@ onMounted(() => {
             </VBtn>
           </template>
         </VDataTable>
-        
       </VCardText>
     </VCard>
     
     <VDialog v-model="dialogCreate" max-width="700px" persistent>
-      <VCard :loading="isCreating || isLoadingCatalogs">
+      <VCard :loading="isSubmitting || isLoadingCatalogs">
         <VCardTitle class="text-h5">
-          Criar novo Combo
+          {{ isEditMode ? 'Editar Combo' : 'Criar Novo Combo' }}
         </VCardTitle>
         
         <VCardText>
           <VAlert
-            v-if="createError"
+            v-if="formError"
             type="error"
             variant="tonal"
             class="mb-4"
             closable
           >
-            {{ createError }}
+            {{ formError }}
           </VAlert>
 
           <VRow>
             <VCol cols="12">
               <VTextField
-                v-model="newCombo.descricao"
-                label="Qual a descrição do combo? (Ex: Combo Básico Escolar)"
+                v-model="form.descricao"
+                label="Descrição do Combo"
                 variant="outlined"
-                :disabled="isCreating"
+                :disabled="isSubmitting"
               />
             </VCol>
             
-            <VCol cols="12" sm="6">
-              <VSelect
-                v-model="newCombo.setorId"
-                :items="setorOptions"
-                label="Selecione o Setor"
-                variant="outlined"
-                :loading="isLoadingCatalogs"
-                :disabled="isCreating"
-              />
-            </VCol>
-            
-            <VCol cols="12" sm="6">
-              <VSelect
-                v-model="newCombo.competenciaId"
+            <VCol cols="12"> <VSelect
+                v-model="form.competenciaId"
                 :items="competenciaOptions"
-                label="Selecione a Competência"
+                label="Competência"
                 variant="outlined"
                 :loading="isLoadingCatalogs"
-                :disabled="isCreating"
+                :disabled="isSubmitting"
               />
             </VCol>
 
             <VCol cols="12">
               <VDivider class="my-4" />
-              <h3 class="text-h6 mb-2">Itens do Combo</h3>
+              <h3 class="text-h6 mb-2">Itens</h3>
             </VCol>
 
-            <VCol cols="12" v-if="newCombo.itens.length > 0">
+            <VCol cols="12" v-if="form.itens.length > 0">
               <VList lines="one" density="compact" class="rounded-lg border">
                 <VListItem
-                  v-for="(item, index) in newCombo.itens"
+                  v-for="(item, index) in form.itens"
                   :key="index"
                   :title="getItemNome(item.itemId)"
-                  :subtitle="`Quantidade: ${item.quantidade}`"
                 >
                   <template v-slot:append>
                     <VBtn 
@@ -376,34 +413,25 @@ onMounted(() => {
               </VList>
             </VCol>
             <VCol cols="12" v-else>
-               <p class="text-caption text-center">Nenhum item adicionado.</p>
+              <p class="text-caption text-center">Nenhum item adicionado.</p>
             </VCol>
 
-            <VCol cols="12" sm="6">
-               <VSelect
+            <VCol cols="12" sm="10">
+              <VSelect
                 v-model="newItem.itemId"
                 :items="itemOptions"
                 label="Selecione um Item"
                 variant="outlined"
                 :loading="isLoadingCatalogs"
-                :disabled="isCreating"
+                :disabled="isSubmitting"
               />
             </VCol>
-            <VCol cols="12" sm="4">
-               <VTextField
-                v-model.number="newItem.quantidade"
-                label="Quantidade"
-                variant="outlined"
-                type="number"
-                :min="1"
-                :disabled="isCreating"
-              />
-            </VCol>
+            
             <VCol cols="12" sm="2" class="d-flex align-center">
               <VBtn 
                 color="blue" 
                 @click="handleAddItemToCombo" 
-                :disabled="isCreating"
+                :disabled="isSubmitting"
                 icon
                 title="Adicionar Item"
               >
@@ -412,16 +440,15 @@ onMounted(() => {
             </VCol>
 
           </VRow>
-          
         </VCardText>
         
         <VCardActions>
           <VSpacer />
-          <VBtn color="grey" @click="dialogCreate = false" :disabled="isCreating">
+          <VBtn color="grey" @click="dialogCreate = false" :disabled="isSubmitting">
             Cancelar
           </VBtn>
-          <VBtn color="primary" @click="handleCreateCombo" :loading="isCreating">
-            + Salvar Combo
+          <VBtn color="primary" @click="handleSave" :loading="isSubmitting">
+            {{ isEditMode ? 'Salvar Alterações' : 'Criar Combo' }}
           </VBtn>
         </VCardActions>
       </VCard>

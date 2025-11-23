@@ -2,16 +2,26 @@
 import { ref, onMounted, computed, watch } from 'vue';
 import api from '@/services/api';
 
-// Tipos
+// Interfaces Atualizadas
 interface Gasto {
   gastoId: number;
+  // Novos campos do backend (Tabela Única)
+  itemId: number;
+  quantidade: number;
   valor: number;
+  
   dataCadastro: string; 
   compId: number;
   setorId: number;
   aprovadorId: number | null;
   comboId: number | null;
-  solicitCompra: number | null; // No DTO era 'solicitacaoId', mas no Gasto é 'solicitCompra'
+  solicitCompra: number | null;
+}
+
+interface ItemCatalogo {
+  itemId: number;
+  nome: string;
+  unidadeDeMedida: string;
 }
 
 interface Competencia {
@@ -36,21 +46,12 @@ interface Usuario {
   nome: string;
 }
 
-// Interfaces para "tradução" da coluna Item
-interface Combo {
-  comboId: number;
-  descricao: string;
-}
-
-interface SolicitacaoCompra {
-  solicitacaoId: number;
-  justificativa: string;
-}
-
 // Variáveis de Estado
 const gastos = ref<Gasto[]>([]);
+const itensCatalogo = ref<ItemCatalogo[]>([]); // Lista para traduzir ID -> Nome
 const isLoading = ref(true);
 const errorMessage = ref('');
+const userSession = ref<any>(null);
 
 // Filtros
 const competencias = ref<Competencia[]>([]);
@@ -60,23 +61,27 @@ const isLoadingCompetencias = ref(true);
 const setores = ref<Setor[]>([]);
 const selectedSetorId = ref<number | null>(null);
 const isLoadingSetores = ref(true);
-
-// "Listas de Tradução"
 const usuarios = ref<Usuario[]>([]);
-// Listas para a coluna "Item"
-const combos = ref<Combo[]>([]);
-const solicitacoes = ref<SolicitacaoCompra[]>([]);
-
 
 // Definição da Tabela
 const headers = [
-  { title: 'ID Transação', key: 'gastoId' },
-  { title: 'Item', key: 'item' }, // Agora vai ser 100% formatado
-  { title: 'Valor', key: 'valor' },
+  { title: 'ID', key: 'gastoId', width: '80px' },
+  { title: 'Item / Produto', key: 'item' }, 
+  { title: 'Qtd.', key: 'quantidade', align: 'center' as const }, 
+  { title: 'Valor Total', key: 'valor', align: 'end' as const },
   { title: 'Setor', key: 'setorId' },
   { title: 'Data', key: 'dataCadastro' },
-  { title: 'Aprovado por', key: 'aprovadorId' },
+  { title: 'Status', key: 'aprovadorId' },
 ];
+
+// Cálculos de Totais (KPIs)
+const totalValorMes = computed(() => {
+  return gastos.value.reduce((acc, curr) => acc + curr.valor, 0);
+});
+
+const totalItensMes = computed(() => {
+  return gastos.value.reduce((acc, curr) => acc + curr.quantidade, 0);
+});
 
 // Funções de Busca
 
@@ -86,7 +91,19 @@ const fetchGastos = async () => {
 
   const params: any = {};
   if (selectedCompetenciaId.value) params.compId = selectedCompetenciaId.value;
-  if (selectedSetorId.value) params.setorId = selectedSetorId.value;
+  
+  // LÓGICA DE SEGURANÇA
+  if (userSession.value && 
+      userSession.value.perfil !== 'ADMIN' && 
+      userSession.value.perfil !== 'GESTOR_SEED' &&
+      userSession.value.perfil !== 'ANALISTA_COMPRAS') {
+      
+      // Se for Escola (Diretor/Usuário), FORÇA o setor dele
+      params.setorId = userSession.value.setorId;
+  } else {
+      // Se for Admin/Gestor/Analista, usa o filtro do dropdown (se selecionado)
+      if (selectedSetorId.value) params.setorId = selectedSetorId.value;
+  }
 
   try {
     const response = await api.get('/api/v1/gastos', { params });
@@ -96,6 +113,16 @@ const fetchGastos = async () => {
     errorMessage.value = "Não foi possível carregar os gastos recentes.";
   } finally {
     isLoading.value = false;
+  }
+};
+
+// Busca o catálogo para sabermos o nome do item
+const fetchItensCatalogo = async () => {
+  try {
+    const response = await api.get('/api/v1/itens');
+    itensCatalogo.value = response.data;
+  } catch (error) {
+    console.warn("Erro ao carregar itens");
   }
 };
 
@@ -109,11 +136,8 @@ const fetchCompetencias = async () => {
       const abertas = competencias.value.filter(c => c.dataFechamento === null);
       const sorted = [...competencias.value].sort((a, b) => b.ano - a.ano || b.mes - a.mes);
       
-      if (abertas.length > 0) {
-        selectedCompetenciaId.value = abertas[0].compId;
-      } else if (sorted.length > 0) {
-        selectedCompetenciaId.value = sorted[0].compId;
-      }
+      if (abertas.length > 0) selectedCompetenciaId.value = abertas[0].compId;
+      else if (sorted.length > 0) selectedCompetenciaId.value = sorted[0].compId;
     }
   } catch (error) {
     console.error("Erro ao buscar competências:", error);
@@ -143,42 +167,23 @@ const fetchUsuarios = async () => {
   }
 };
 
-// Funções para buscar Combos e Solicitações
-const fetchCombos = async () => {
-  try {
-    const response = await api.get<Combo[]>('/api/v1/combos');
-    combos.value = response.data;
-  } catch (error) {
-    console.error("Erro ao buscar combos:", error);
-  }
-};
-
-const fetchSolicitacoes = async () => {
-  try {
-    const response = await api.get<SolicitacaoCompra[]>('/api/v1/solicitacoes');
-    solicitacoes.value = response.data;
-  } catch (error) {
-    console.error("Erro ao buscar solicitações:", error);
-  }
-};
-
-// Watchers (Observadores)
-watch(selectedCompetenciaId, (newCompId, oldCompId) => {
-  if (newCompId !== oldCompId) fetchGastos();
+// Watchers
+watch(selectedCompetenciaId, (newVal, oldVal) => {
+  if (newVal !== oldVal) fetchGastos();
 });
 
-watch(selectedSetorId, (newSetorId, oldSetorId) => {
-  if (newSetorId !== oldSetorId) fetchGastos();
+watch(selectedSetorId, (newVal, oldVal) => {
+  if (newVal !== oldVal) fetchGastos();
 });
 
-
-// Funções de Formatação
+// Formatadores
 
 const formatarValor = (valor: number) => {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 };
 
 const formatarData = (dataISO: string) => {
+  if (!dataISO) return '-';
   const data = new Date(dataISO);
   return data.toLocaleString('pt-BR', {
     day: '2-digit', month: '2-digit', year: 'numeric',
@@ -193,28 +198,15 @@ const formatarSetor = (setorId: number) => {
 };
 
 const formatarItem = (gasto: Gasto) => {
-  // Se for um Combo
-  if (gasto.comboId) {
-    if (combos.value.length === 0) return `Combo ID: ${gasto.comboId}`;
-    const combo = combos.value.find(c => c.comboId === gasto.comboId);
-    return combo ? combo.descricao : `Combo ID: ${gasto.comboId}`; // Ex: "Materiais Gráficos"
-  }
-  
-  // Se for uma Solicitação de Compra
-  if (gasto.solicitCompra) {
-    if (solicitacoes.value.length === 0) return `Solic. ID: ${gasto.solicitCompra}`;
-    const solicitacao = solicitacoes.value.find(s => s.solicitacaoId === gasto.solicitCompra);
-    return solicitacao ? solicitacao.justificativa : `Solic. ID: ${gasto.solicitCompra}`; // Ex: "Conta de Luz"
-  }
-  
-  return 'Gasto Avulso';
+  const item = itensCatalogo.value.find(i => i.itemId === gasto.itemId);
+  return item ? item.nome : `Item #${gasto.itemId}`;
 };
 
 const formatarAprovador = (aprovadorId: number | null) => {
-  if (!aprovadorId) return 'Pendente';
+  if (!aprovadorId) return 'Registrado'; 
   if (usuarios.value.length === 0) return `ID ${aprovadorId}`;
   const usuario = usuarios.value.find(u => u.userId === aprovadorId);
-  return usuario ? usuario.nome : `ID ${aprovadorId}`;
+  return usuario ? usuario.nome : 'Aprovado';
 };
 
 const mesesDoAno = [
@@ -227,7 +219,7 @@ const formatarCompetenciaLabel = (comp: Competencia) => {
   return `${nomeMes}, ${comp.ano}`;
 };
 
-// Propriedades Computadas (para os Dropdowns)
+// Propriedades Computadas
 const competenciaOptions = computed(() => {
   return competencias.value.map(comp => ({
     title: formatarCompetenciaLabel(comp),
@@ -244,16 +236,23 @@ const setorOptions = computed(() => {
   return options;
 });
 
+const isSetorFilterDisabled = computed(() => {
+    return userSession.value && 
+           userSession.value.perfil !== 'ADMIN' && 
+           userSession.value.perfil !== 'GESTOR_SEED' &&
+           userSession.value.perfil !== 'ANALISTA_COMPRAS';
+});
 
 // Ciclo de Vida
 onMounted(() => {
-  // Busca tudo em paralelo
+  const sessionStr = localStorage.getItem('user_session');
+  if (sessionStr) userSession.value = JSON.parse(sessionStr);
+
+  fetchItensCatalogo();
   fetchCompetencias();
   fetchSetores();
   fetchUsuarios();
-  fetchCombos();
-  fetchSolicitacoes();
-  fetchGastos(); 
+  // fetchGastos chamado pelo watch
 });
 </script>
 
@@ -282,22 +281,24 @@ onMounted(() => {
       <VCol cols="12" md="4">
         <VCard elevation="2" class="pa-4 rounded-lg">
           <div class="text-caption text-medium-emphasis">Total de transações este mês</div>
-          <div class="text-h5 font-weight-bold mt-1">R$ 125.430,00</div>
-          <div class="text-caption text-green mt-1">+12.5% comparado ao mês anterior</div>
+          <div class="text-h5 font-weight-bold mt-1 text-primary">{{ formatarValor(totalValorMes) }}</div>
+          <div class="text-caption text-grey mt-1">Soma total lançada</div>
         </VCard>
       </VCol>
+      
       <VCol cols="12" md="4">
         <VCard elevation="2" class="pa-4 rounded-lg">
-          <div class="text-caption text-medium-emphasis">Total de transações / mês anterior</div>
-          <div class="text-h5 font-weight-bold mt-1">R$ 80.793,18</div>
-          <div class="text-caption text-red mt-1">-7.85% comparado ao mês anterior</div>
+          <div class="text-caption text-medium-emphasis">Volume de Itens</div>
+          <div class="text-h5 font-weight-bold mt-1">{{ totalItensMes }} un.</div>
+          <div class="text-caption text-grey mt-1">Produtos adquiridos</div>
         </VCard>
       </VCol>
+
       <VCol cols="12" md="4">
         <VCard elevation="2" class="pa-4 rounded-lg">
-          <div class="text-caption text-medium-emphasis">Total de gastos adicionais</div>
-          <div class="text-h5 font-weight-bold mt-1">R$ 15.010,74</div>
-          <div class="text-caption text-medium-emphasis mt-1">+0.0% comparado ao mês anterior</div>
+          <div class="text-caption text-medium-emphasis">Status</div>
+          <div class="text-h5 font-weight-bold mt-1">Ativo</div>
+          <div class="text-caption text-green mt-1">Sistema operando normalmente</div>
         </VCard>
       </VCol>
     </VRow>
@@ -327,6 +328,7 @@ onMounted(() => {
               density="compact"
               hide-details
               clearable 
+              :disabled="isSetorFilterDisabled"
             />
           </VCol>
         </VRow>
@@ -343,20 +345,26 @@ onMounted(() => {
           class="elevation-1"
           no-data-text="Nenhum gasto encontrado."
         >
-          <template #item.valor="{ item }">
-            <span>{{ formatarValor(item.valor) }}</span>
+          <template #item.item="{ item }">
+            <span class="font-weight-medium">{{ formatarItem(item) }}</span>
           </template>
+
+          <template #item.quantidade="{ item }">
+             <VChip size="small" variant="outlined">{{ item.quantidade }}</VChip>
+          </template>
+
+          <template #item.valor="{ item }">
+            <span class="text-primary font-weight-bold">{{ formatarValor(item.valor) }}</span>
+          </template>
+
           <template #item.setorId="{ item }">
             <span>{{ formatarSetor(item.setorId) }}</span>
           </template>
+
           <template #item.dataCadastro="{ item }">
             <span>{{ formatarData(item.dataCadastro) }}</span>
           </template>
           
-          <template #item.item="{ item }">
-            <span>{{ formatarItem(item) }}</span>
-          </template>
-
           <template #item.aprovadorId="{ item }">
             <span>{{ formatarAprovador(item.aprovadorId) }}</span>
           </template>

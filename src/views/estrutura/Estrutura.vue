@@ -82,6 +82,7 @@ const fetchTiposSetor = async () => {
 
 // Salva (Cria ou Edita)
 const handleSaveSetor = async () => {
+  // 1. Validação
   if (!form.value.nome || !form.value.tipoCodigo) {
     formError.value = "Nome e Tipo de Setor são obrigatórios.";
     return;
@@ -91,31 +92,38 @@ const handleSaveSetor = async () => {
   formError.value = '';
   successMessage.value = '';
 
+  // 2. Monta o objeto EXATAMENTE como o DTO do C# pede (Sem ID)
   const dto = {
     nome: form.value.nome,
     tipoCodigo: form.value.tipoCodigo,
-    setorPaiId: form.value.setorPaiId,
+    setorPaiId: form.value.setorPaiId || null, // Garante null se estiver vazio
   };
 
   try {
     if (isEditMode.value && editingSetor.value) {
       // MODO EDITAR (PUT)
+      // O ID vai na URL, o DTO vai no corpo
       const id = editingSetor.value.setorId;
       await api.put(`/api/v1/setores/${id}`, dto);
+      
       successMessage.value = `Setor "${dto.nome}" atualizado com sucesso!`;
+
     } else {
       // MODO CRIAR (POST)
       await api.post('/api/v1/setores', dto);
+      
       successMessage.value = `Setor "${dto.nome}" criado com sucesso!`;
     }
+    
     closeFormDialog();
-    await fetchSetores(); // Recarrega a tabela
+    await fetchSetores(); // Atualiza a lista
+
   } catch (error: any) {
     console.error("Erro ao salvar setor:", error);
-    if (error.response && error.response.data.error) {
+    if (error.response && error.response.data && error.response.data.error) {
       formError.value = error.response.data.error;
     } else {
-      formError.value = "Ocorreu um erro ao tentar salvar o setor.";
+      formError.value = "Ocorreu um erro ao tentar salvar. Verifique se o nome já existe.";
     }
   } finally {
     isSubmitting.value = false;

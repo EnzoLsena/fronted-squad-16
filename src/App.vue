@@ -9,6 +9,8 @@ import {
   PhCalendarBlank,
   PhTreeStructure,
   PhToolbox,
+  PhStudent,
+  PhCurrencyCircleDollar
 } from "@phosphor-icons/vue";
 import { useRoute, useRouter } from "vue-router";
 import { computed, ref, onMounted, watch } from "vue";
@@ -115,7 +117,45 @@ const isActiveRoute = (routePath: string) => {
         </div>
 
         <div
-          v-if="userPerfil === 'ADMIN' || userPerfil === 'GESTOR_SEED' || userPerfil === 'DIRETOR_IE' || userPerfil === 'USUARIO'"
+          v-if=" userPerfil === 'DIRETOR_IE' || userPerfil === 'USUARIO'"
+          :class="{ 'nav-border-active': isActiveRoute('/alunos') }"
+          class="nav-border-container"
+        >
+          <VListItem
+            to="/alunos"
+            :class="{ 'nav-item-active': isActiveRoute('/alunos') }"
+            class="nav-item"
+          >
+            <span class="flex align-center gap-3" :class="{ 'text-active': isActiveRoute('/alunos') }">
+              <PhStudent size="22" :class="{ 'icon-active': isActiveRoute('/alunos') }" />
+              <VListItemTitle :class="{ 'title-active': isActiveRoute('/alunos') }">
+                Informar Alunos
+              </VListItemTitle>
+            </span>
+          </VListItem>
+        </div>
+
+        <div
+          v-if="userPerfil === 'DIRETOR_IE' || userPerfil === 'USUARIO'"
+          :class="{ 'nav-border-active': isActiveRoute('/lancamento-gastos') }"
+          class="nav-border-container"
+        >
+          <VListItem
+            to="/lancamento-gastos"
+            :class="{ 'nav-item-active': isActiveRoute('/lancamento-gastos') }"
+            class="nav-item"
+          >
+            <span class="flex align-center gap-3" :class="{ 'text-active': isActiveRoute('/lancamento-gastos') }">
+              <PhCurrencyCircleDollar size="22" :class="{ 'icon-active': isActiveRoute('/lancamento-gastos') }" />
+              <VListItemTitle :class="{ 'title-active': isActiveRoute('/lancamento-gastos') }">
+                Lançar Gastos
+              </VListItemTitle>
+            </span>
+          </VListItem>
+        </div>
+
+        <div
+          v-if="userPerfil === 'ADMIN' || userPerfil === 'GESTOR_SEED'"
           :class="{ 'nav-border-active': isActiveRoute('/combo') }"
           class="nav-border-container"
         >

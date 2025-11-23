@@ -57,6 +57,18 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: "/alunos",
+      name: "Alunos",
+      component: () => import("@/views/alunos/Alunos.vue"),
+      meta: { requiresAuth: true }
+    },
+    {
+      path: "/lancamento-gastos",
+      name: "LancamentoGastos",
+      component: () => import("@/views/gastos/PreencherGasto.vue"),
+      meta: { requiresAuth: true }
+    },
+    {
       path: "/not-authorized",
       name: "NotAuthorized",
       component: () => import("@/views/defaults/NotAuthorized401.vue"),
