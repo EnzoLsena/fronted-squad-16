@@ -5,7 +5,6 @@ import {
   PhClockCounterClockwise,
   PhUserGear,
   PhSignOut,
-  PhGear,
   PhCalendarBlank,
   PhTreeStructure,
   PhToolbox,
@@ -272,11 +271,6 @@ const isActiveRoute = (routePath: string) => {
         <div class="p-2 flex align-center justify-center ">
           <span class="flex flex-col align-start ">
             
-            <VBtn to="/settings" variant="plain">
-              <PhGear size="22" />
-              Configurações
-            </VBtn>
-
             <VBtn @click="handleLogout" variant="plain" color="orange">
               <PhSignOut size="22" />
               Sair
@@ -292,12 +286,6 @@ const isActiveRoute = (routePath: string) => {
           <VListItem>
             <p>{{ userName || 'Usuário' }}</p>
             <template #append>
-              <VAvatar>
-                <VImg
-                  alt="Avatar"
-                  src="https://cdn.vuetifyjs.com/images/john.jpg"
-                ></VImg>
-              </VAvatar>
             </template>
           </VListItem>
         </VList>

@@ -5,11 +5,9 @@ import api from '@/services/api';
 // Interfaces Atualizadas
 interface Gasto {
   gastoId: number;
-  // Novos campos do backend (Tabela Única)
   itemId: number;
   quantidade: number;
   valor: number;
-  
   dataCadastro: string; 
   compId: number;
   setorId: number;
@@ -46,12 +44,23 @@ interface Usuario {
   nome: string;
 }
 
+// Interface para o retorno da API de alunos
+interface AlunoRegistro {
+  setorId: number;
+  compId: number;
+  quantidade: number;
+}
+
 // Variáveis de Estado
 const gastos = ref<Gasto[]>([]);
-const itensCatalogo = ref<ItemCatalogo[]>([]); // Lista para traduzir ID -> Nome
+const itensCatalogo = ref<ItemCatalogo[]>([]);
 const isLoading = ref(true);
 const errorMessage = ref('');
 const userSession = ref<any>(null);
+
+// Total de Alunos para o cálculo
+const totalAlunos = ref<number>(0); 
+const isLoadingAlunos = ref(false);
 
 // Filtros
 const competencias = ref<Competencia[]>([]);
@@ -81,6 +90,12 @@ const totalValorMes = computed(() => {
 
 const totalItensMes = computed(() => {
   return gastos.value.reduce((acc, curr) => acc + curr.quantidade, 0);
+});
+
+// Custo por Aluno
+const custoPorAluno = computed(() => {
+  if (!totalAlunos.value || totalAlunos.value === 0) return 0;
+  return totalValorMes.value / totalAlunos.value;
 });
 
 // Funções de Busca
@@ -116,7 +131,51 @@ const fetchGastos = async () => {
   }
 };
 
-// Busca o catálogo para sabermos o nome do item
+// Busca qtd de alunos
+const fetchAlunosCount = async () => {
+  let setorParaBuscar: number | null = null;
+
+  // 1. Define qual setor usar
+  if (userSession.value && 
+      userSession.value.perfil !== 'ADMIN' && 
+      userSession.value.perfil !== 'GESTOR_SEED' &&
+      userSession.value.perfil !== 'ANALISTA_COMPRAS') {
+      // Se for escola, usa o próprio setor
+      setorParaBuscar = userSession.value.setorId;
+  } else {
+      // Se for gestão, usa o selecionado no dropdown
+      setorParaBuscar = selectedSetorId.value;
+  }
+
+  // Se não tiver setor específico (ex: Admin vendo tudo) ou sem competência, zera
+  if (!setorParaBuscar || !selectedCompetenciaId.value) {
+    totalAlunos.value = 0;
+    return;
+  }
+
+  isLoadingAlunos.value = true;
+  try {
+    const params = { 
+      compId: selectedCompetenciaId.value, 
+      setorId: setorParaBuscar 
+    };
+    
+    // O endpoint retorna uma lista
+    const response = await api.get<AlunoRegistro[]>('/api/v1/alunos', { params });
+    
+    if (response.data && response.data.length > 0) {
+      totalAlunos.value = response.data[0].quantidade;
+    } else {
+      totalAlunos.value = 0;
+    }
+  } catch (error) {
+    console.error("Erro ao buscar alunos:", error);
+    totalAlunos.value = 0;
+  } finally {
+    isLoadingAlunos.value = false;
+  }
+};
+
 const fetchItensCatalogo = async () => {
   try {
     const response = await api.get('/api/v1/itens');
@@ -169,11 +228,17 @@ const fetchUsuarios = async () => {
 
 // Watchers
 watch(selectedCompetenciaId, (newVal, oldVal) => {
-  if (newVal !== oldVal) fetchGastos();
+  if (newVal !== oldVal) {
+    fetchGastos();
+    fetchAlunosCount(); // Atualiza alunos ao mudar mês
+  }
 });
 
 watch(selectedSetorId, (newVal, oldVal) => {
-  if (newVal !== oldVal) fetchGastos();
+  if (newVal !== oldVal) {
+    fetchGastos();
+    fetchAlunosCount(); // Atualiza alunos ao mudar escola
+  }
 });
 
 // Formatadores
@@ -244,15 +309,18 @@ const isSetorFilterDisabled = computed(() => {
 });
 
 // Ciclo de Vida
-onMounted(() => {
+onMounted(async () => {
   const sessionStr = localStorage.getItem('user_session');
   if (sessionStr) userSession.value = JSON.parse(sessionStr);
 
   fetchItensCatalogo();
-  fetchCompetencias();
+  // Aguarda carregar competências para ter o ID inicial
+  await fetchCompetencias(); 
   fetchSetores();
   fetchUsuarios();
   // fetchGastos chamado pelo watch
+  // Tenta buscar alunos na carga inicial
+  fetchAlunosCount(); 
 });
 </script>
 
@@ -277,28 +345,47 @@ onMounted(() => {
       </VCol>
     </VRow>
 
-    <VRow>
-      <VCol cols="12" md="4">
-        <VCard elevation="2" class="pa-4 rounded-lg">
+    <VRow align="stretch">
+      <VCol cols="12" sm="6" md="3">
+        <VCard elevation="2" class="pa-4 rounded-lg d-flex flex-column" style="height: 100%">
           <div class="text-caption text-medium-emphasis">Total de transações este mês</div>
           <div class="text-h5 font-weight-bold mt-1 text-primary">{{ formatarValor(totalValorMes) }}</div>
-          <div class="text-caption text-grey mt-1">Soma total lançada</div>
+          <div class="text-caption text-grey mt-auto pt-1">Soma total lançada</div>
         </VCard>
       </VCol>
       
-      <VCol cols="12" md="4">
-        <VCard elevation="2" class="pa-4 rounded-lg">
+      <VCol cols="12" sm="6" md="3">
+        <VCard elevation="2" class="pa-4 rounded-lg d-flex flex-column" style="height: 100%">
           <div class="text-caption text-medium-emphasis">Volume de Itens</div>
           <div class="text-h5 font-weight-bold mt-1">{{ totalItensMes }} un.</div>
-          <div class="text-caption text-grey mt-1">Produtos adquiridos</div>
+          <div class="text-caption text-grey mt-auto pt-1">Produtos adquiridos</div>
         </VCard>
       </VCol>
 
-      <VCol cols="12" md="4">
-        <VCard elevation="2" class="pa-4 rounded-lg">
+      <VCol cols="12" sm="6" md="3">
+        <VCard elevation="2" class="pa-4 rounded-lg d-flex flex-column" style="height: 100%">
+          <div class="text-caption text-medium-emphasis">Custo por Aluno</div>
+          
+          <div v-if="totalAlunos > 0" class="text-h5 font-weight-bold mt-1 text-orange-darken-1">
+            {{ formatarValor(custoPorAluno) }}
+          </div>
+          <div v-else class="text-h5 font-weight-bold mt-1 text-grey">
+            -
+          </div>
+
+          <div class="text-caption text-grey mt-auto pt-1">
+            <span v-if="totalAlunos > 0">Base: {{ totalAlunos }} alunos</span>
+            <span v-else-if="isLoadingAlunos">Calculando...</span>
+            <span v-else>Selecione uma escola</span>
+          </div>
+        </VCard>
+      </VCol>
+
+      <VCol cols="12" sm="6" md="3">
+        <VCard elevation="2" class="pa-4 rounded-lg d-flex flex-column" style="height: 100%">
           <div class="text-caption text-medium-emphasis">Status</div>
           <div class="text-h5 font-weight-bold mt-1">Ativo</div>
-          <div class="text-caption text-green mt-1">Sistema operando normalmente</div>
+          <div class="text-caption text-green mt-auto pt-1">Sistema operando normalmente</div>
         </VCard>
       </VCol>
     </VRow>

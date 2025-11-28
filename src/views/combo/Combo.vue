@@ -177,21 +177,19 @@ const handleEdit = async (item: Combo) => {
   formError.value = '';
   
   try {
-    // Busca os detalhes do combo (incluindo os itens)
     const response = await api.get(`/api/v1/combos/${item.comboId}`);
     const dadosCompletos = response.data;
 
-    // Preenche o formulário
     editingId.value = item.comboId;
     form.value = {
       descricao: dadosCompletos.descricao,
-      setorId: dadosCompletos.setorId, // O valor do Setor original é mantido aqui
+      setorId: dadosCompletos.setorId, 
       competenciaId: dadosCompletos.competenciaId,
-      itens: dadosCompletos.itens || [] // Carrega os itens existentes
+      itens: dadosCompletos.itens || [] 
     };
     
     newItem.value = { itemId: null, quantidade: 1 };
-    dialogCreate.value = true; // Abre o modal
+    dialogCreate.value = true;
 
   } catch (error) {
     console.error("Erro ao carregar detalhes do combo:", error);
@@ -217,7 +215,7 @@ const handleDelete = async (item: Combo) => {
   } 
 };
 
-// Manipulação de Itens no Modal
+// Manipulação de Itens
 const handleAddItemToCombo = () => {
   if (!newItem.value.itemId) {
     formError.value = "Selecione um Item.";
@@ -232,7 +230,7 @@ const handleAddItemToCombo = () => {
 
   form.value.itens.push({
     itemId: newItem.value.itemId,
-    quantidade: 1 // Quantidade padrão fixa
+    quantidade: 1 
   });
   
   newItem.value = { itemId: null, quantidade: 1 };
@@ -243,7 +241,7 @@ const handleRemoveItemFromCombo = (index: number) => {
   form.value.itens.splice(index, 1);
 };
 
-// SALVAR (CRIAR OU EDITAR)
+// SALVAR
 const handleSave = async () => {
   formError.value = ''; 
 
@@ -252,9 +250,8 @@ const handleSave = async () => {
     return;
   }
   
-  // O SetorId precisa estar preenchido para a API salvar
   if (!form.value.setorId) {
-    formError.value = "O Setor não está definido. Verifique se o combo foi carregado corretamente.";
+    formError.value = "Selecione um Setor para o Combo.";
     return;
   }
     
@@ -267,15 +264,13 @@ const handleSave = async () => {
 
   try {
     if (isEditMode.value) {
-      // MODO EDIÇÃO (PUT)
       await api.put(`/api/v1/combos/${editingId.value}`, form.value);
     } else {
-      // MODO CRIAÇÃO (POST)
       await api.post('/api/v1/combos', form.value);
     }
     
     dialogCreate.value = false; 
-    fetchCombos(); // Atualiza a lista
+    fetchCombos(); 
 
   } catch (error: any) { 
     console.error("Erro ao salvar combo:", error);
@@ -376,10 +371,23 @@ onMounted(() => {
               />
             </VCol>
             
-            <VCol cols="12"> <VSelect
+            <VCol cols="12">
+              <VSelect
+                v-model="form.setorId"
+                :items="setorOptions"
+                label="Setor"
+                variant="outlined"
+                :loading="isLoadingCatalogs"
+                :disabled="isSubmitting"
+                no-data-text="Nenhum setor disponível"
+              />
+            </VCol>
+
+            <VCol cols="12"> 
+              <VSelect
                 v-model="form.competenciaId"
                 :items="competenciaOptions"
-                label="Competência"
+                label="Competência (Mês/Ano)"
                 variant="outlined"
                 :loading="isLoadingCatalogs"
                 :disabled="isSubmitting"

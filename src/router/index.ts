@@ -24,11 +24,6 @@ const router = createRouter({
       component: () => import("@/views/institution/Institution.vue"),
     },
     {
-      path: "/settings",
-      name: "Settings",
-      component: () => import("@/views/settings/Settings.vue"),
-    },
-    {
       path: "/permissions",
       name: "Permissions",
       component: () => import("@/views/permissions/Permissions.vue"),
